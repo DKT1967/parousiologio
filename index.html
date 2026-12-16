@@ -130,14 +130,21 @@ button.dng{color:var(--org);border-color:var(--org)}
  <h2 style="margin-top:4px">Οι αθλητές μου</h2>
  <input id="aQ" placeholder="Αναζήτηση ονόματος…" autocomplete="off">
  <p class="hint" id="aCnt"></p>
+ <button id="allDays" style="margin-bottom:8px">Όλοι οι αθλητές: Δε–Σα</button>
+ <div id="aDup" class="box hide" style="border-color:var(--org)"></div>
  <div id="aList"></div>
  <p class="hint">Πατήστε τις ημέρες (Δε–Κυ) για να ορίσετε πότε προπονείται κάθε αθλητής· οι Παρουσίες κάθε μέρας τους εμφανίζουν αυτόματα. Πατήστε το όνομα για φωτογραφία, αλλαγή ή διαγραφή.</p>
  <h2>Νέοι αθλητές</h2>
  <label>Ονοματεπώνυμα (ένα σε κάθε γραμμή)<textarea id="aNames" rows="3" placeholder="Παπαδάκη Μαρία&#10;Γεωργίου Νίκος"></textarea></label>
  <label style="margin-top:8px">Ημέρες προπόνησης για τους νέους</label><div class="days" id="nDays"></div>
  <div class="row" style="margin-top:8px"><label>Τμήμα (προαιρετικό)<select id="aGroup"></select></label><button id="aAdd" class="pri">Προσθήκη αθλητών</button></div>
+ <p class="hint" id="aMsg" style="color:var(--deep);font-weight:600"></p>
  <p class="hint">Μπορείτε να επικολλήσετε στήλη ονομάτων από το Excel.</p>
- <details style="margin-top:14px"><summary>Τμήματα (προαιρετικά)</summary>
+ <details style="margin-top:14px" open><summary>Ωράριο προπονήσεων</summary>
+  <div class="list" id="schL"></div>
+  <p class="hint">Αφήστε κενή μια μέρα αν δεν έχει προπόνηση.</p>
+ </details>
+ <details style="margin-top:6px"><summary>Τμήματα (προαιρετικά)</summary>
   <div class="row"><label>Νέο τμήμα<input id="gName" placeholder="π.χ. Στίβος Κ14"></label><button id="gAdd" class="pri">Προσθήκη</button></div>
   <div class="list" id="gList" style="margin-top:8px"></div>
  </details>
@@ -304,8 +311,29 @@ const DAYS=[[1,'Δε'],[2,'Τρ'],[3,'Τε'],[4,'Πε'],[5,'Πα'],[6,'Σα'],[0
 const DFULL=['Κυριακή','Δευτέρα','Τρίτη','Τετάρτη','Πέμπτη','Παρασκευή','Σάββατο'];
 const wd=d=>{const[y,m,x]=d.split('-').map(Number);return new Date(y,m-1,x).getDay()};
 const member=(g,a,d)=>g==='@'?(a.days||[]).includes(wd(d)):g!=='*'&&a.groupId===g;
-const chips=(a,sel)=>`<span class="days">${DAYS.map(([n,l])=>`<button class="dy${sel.includes(n)?' on':''}" data-dy="${n}"${a?` data-ai="${esc(a.id)}"`:''} aria-label="${DFULL[n]}">${l}</button>`).join('')}</span>`;
-let newDays=[];
+const chips=(a,sel)=>`<span class="days">${DAYS.map(([n,l])=>`<button class="dy${sel.includes(n)?' on':''}" data-dy="${n}"${a?` data-ai="${esc(a.id)}"`:''} aria-label="${DFULL[n]} ${schedTxt(n)}" title="${DFULL[n]} ${schedTxt(n)}">${l}</button>`).join('')}</span>`;
+const ALL6=[1,2,3,4,5,6];
+const DEF_SCHED={1:['18:00','21:00'],2:['18:00','21:00'],3:['18:00','21:00'],4:['18:00','21:00'],5:['18:00','21:00'],6:['12:30','15:00'],0:['','']};
+const sched=()=>(S.settings.main||{}).sched||DEF_SCHED;
+const schedTxt=n=>{const t=sched()[n]||[];return t[0]?t[0]+(t[1]?'–'+t[1]:''):''};
+function migrate(){const m=S.settings.main||{};if(m.allDays1)return;aths('*').forEach(a=>put('athletes',a.id,{...S.athletes[a.id],days:[...ALL6]}));put('settings','main',{...m,allDays1:true,sched:m.sched||DEF_SCHED})}
+let newDays=[...ALL6];
+const nk=n=>String(n).normalize('NFD').replace(/[̀-ͯ]/g,'').toLocaleLowerCase('el').replace(/ς/g,'σ').replace(/[^\p{L}\p{N}\s]/gu,' ').split(/\s+/).filter(Boolean).sort().join(' ');
+function dupGroups(){const m={};aths('*').forEach(a=>{const k=nk(a.name);(m[k]=m[k]||[]).push(a)});return Object.values(m).filter(x=>x.length>1)}
+function mergeDups(){let n=0;
+ const score=a=>(a.photo?3:0)+(a.days||[]).length+Object.values(S.sessions).filter(s=>(s.marks||{})[a.id]).length+Object.values(S.payments).filter(p=>p.athleteId===a.id).length;
+ dupGroups().forEach(list=>{
+  list.sort((x,y)=>score(y)-score(x));const keep=list[0].id,k={...S.athletes[keep]};
+  list.slice(1).forEach(o=>{const oa=S.athletes[o.id];
+   k.days=[...new Set([...(k.days||[]),...(oa.days||[])])];if(!k.photo&&oa.photo)k.photo=oa.photo;if(!k.groupId&&oa.groupId)k.groupId=oa.groupId;
+   for(const[id,x]of Object.entries(S.sessions)){const mk=x.marks||{},ex=x.extra||[];if(!(o.id in mk)&&!ex.includes(o.id))continue;
+    const marks={...mk};if(marks[o.id]&&!marks[keep])marks[keep]=marks[o.id];delete marks[o.id];
+    put('sessions',id,{...x,marks,extra:[...new Set(ex.map(i=>i===o.id?keep:i))]})}
+   for(const[id,x]of Object.entries(S.payments)){if(x.athleteId!==o.id)continue;const tid=pid(keep,x.season),t=S.payments[tid];
+    put('payments',tid,t?{...t,months:{...x.months,...t.months},fee:t.fee??x.fee,start:t.start||x.start}:{...x,athleteId:keep});del('payments',id)}
+   del('athletes',o.id);n++});
+  put('athletes',keep,k)});
+ return n}
 function rollList(g,ses,d){d=d||$('#rDate').value;const ids=new Set(aths('*').filter(a=>member(g,a,d)).map(a=>a.id));Object.keys(ses.marks||{}).forEach(i=>ids.add(i));(ses.extra||[]).forEach(i=>ids.add(i));return [...ids].filter(i=>S.athletes[i]).map(i=>({id:i,...S.athletes[i]})).sort(byName)}
 async function shrink(f){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(f)});const z=Math.min(img.width,img.height),c=document.createElement('canvas');c.width=c.height=160;c.getContext('2d').drawImage(img,(img.width-z)/2,(img.height-z)/2,z,z,0,0,160,160);URL.revokeObjectURL(img.src);return c.toDataURL('image/jpeg',.8)}
 const sid=(g,d)=>g+'_'+d;
@@ -325,7 +353,7 @@ function renderRoll(){
   !list.length?(g==='@'?`<div class="empty">Κανένας αθλητής δεν έχει ${DFULL[wd(d)]} στις ημέρες του. Ορίστε ημέρες στην καρτέλα «Αθλητές» ή πατήστε «+ Από τη λίστα αθλητών».</div>`:'<div class="empty">Πατήστε «+ Από τη λίστα αθλητών» για να προσθέσετε όσους ήρθαν σε αυτή την προπόνηση.</div>'):
   list.map(a=>`<div class="ath">${av(a)}<span class="nm">${esc(a.name)}</span><span class="seg">${['P','L','E','A'].map(k=>`<button data-a="${esc(a.id)}" data-s="${k}" class="${m[a.id]===k?'on':''}" aria-label="${ST[k]}" title="${ST[k]}">${SH[k]}</button>`).join('')}</span></div>`).join('');
  if(document.activeElement!==$('#rNote'))$('#rNote').value=ses.note||'';
- const n=Object.values(m).length;$('#sub').firstChild.textContent=`${DFULL[wd(d)]} ${fmt(d).replace(/^[^ ]+ /,'')} · σημειώθηκαν ${n} από ${list.length} `;
+ const n=Object.values(m).length,tt=schedTxt(wd(d));$('#sub').firstChild.textContent=`${DFULL[wd(d)]} ${fmt(d).replace(/^[^ ]+ /,'')} · ${tt||'χωρίς προπόνηση'} · σημειώθηκαν ${n} από ${list.length} `;
 }
 
 function setMark(aid,s){
@@ -344,6 +372,10 @@ function renderAth(){
  $('#aList').innerHTML=list.length?`<div class="list">${list.map(a=>athRow(a,gs)).join('')}</div>`:`<div class="empty">${all.length?'Κανένα αποτέλεσμα.':'Δεν υπάρχουν αθλητές ακόμη. Προσθέστε τους παρακάτω.'}</div>`;
  $('#gList').innerHTML=gs.length?gs.map(g=>`<div class="ses"><span>${esc(g.name)} <span class="tag">(${aths(g.id).length})</span></span><button class="dng" data-dg="${esc(g.id)}">Διαγραφή</button></div>`).join(''):'<div class="empty">Κανένα τμήμα.</div>';
  $('#nDays').innerHTML=chips(null,newDays);
+ if(!$('#schL').contains(document.activeElement))$('#schL').innerHTML=DAYS.map(([n])=>{const t=sched()[n]||['',''];return `<div class="ses"><span style="flex:1"><b>${DFULL[n]}</b></span><input type="time" data-sd="${n}" data-i="0" value="${esc(t[0]||'')}" style="width:110px" aria-label="Έναρξη ${DFULL[n]}"><span>–</span><input type="time" data-sd="${n}" data-i="1" value="${esc(t[1]||'')}" style="width:110px" aria-label="Λήξη ${DFULL[n]}"></div>`}).join('');
+ const dg=dupGroups(),box=$('#aDup');
+ if(dg.length){const extra=dg.reduce((t,l)=>t+l.length-1,0);box.innerHTML=`<h3>Διπλές εγγραφές: ${dg.length} ${dg.length===1?'αθλητής εμφανίζεται':'αθλητές εμφανίζονται'} πάνω από μία φορά</h3><p>${dg.slice(0,6).map(l=>esc(l[0].name)+' ×'+l.length).join(' · ')}${dg.length>6?' …':''}</p><p>Η συγχώνευση κρατά έναν από κάθε όνομα και μεταφέρει σε αυτόν παρουσίες, πληρωμές, ημέρες και φωτογραφία. Θα αφαιρεθούν ${extra} διπλές εγγραφές.</p><button class="pri" id="mDup">Συγχώνευση διπλών</button>`;box.classList.remove('hide')}
+ else box.classList.add('hide');
 }
 
 function renderPick(){
@@ -486,8 +518,11 @@ $('#clearM').addEventListener('click',()=>{const g=$('#rGroup').value,d=$('#rDat
 $('#rNote').addEventListener('change',e=>{const g=$('#rGroup').value,d=$('#rDate').value;if(!g)return;const id=sid(g,d),cur=S.sessions[id]||{groupId:g,date:d,note:'',marks:{}};put('sessions',id,{...cur,note:e.target.value.trim()});renderStats()});
 
 $('#gAdd').addEventListener('click',()=>{const n=$('#gName').value.trim();if(!n)return;put('groups',uid(),{name:n});$('#gName').value='';render()});
-$('#aAdd').addEventListener('click',()=>{const g=$('#aGroup').value;const names=$('#aNames').value.split('\n').map(s=>s.trim()).filter(Boolean);names.forEach(n=>put('athletes',uid()+Math.random().toString(36).slice(2,4),{name:n,groupId:g,days:[...newDays]}));$('#aNames').value='';render()});
+$('#aAdd').addEventListener('click',()=>{const g=$('#aGroup').value;const seen=new Set(aths('*').map(a=>nk(a.name)));let add=0,skip=[];$('#aNames').value.split('\n').map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean).forEach(n=>{const k=nk(n);if(seen.has(k)){skip.push(n);return}seen.add(k);add++;put('athletes',uid()+Math.random().toString(36).slice(2,4),{name:n,groupId:g,days:[...newDays]})});$('#aNames').value='';render();$('#aMsg').textContent=(add?`Προστέθηκαν ${add}. `:'')+(skip.length?`Δεν προστέθηκαν ${skip.length} που υπάρχουν ήδη: ${skip.slice(0,5).join(', ')}${skip.length>5?'…':''}`:'')});
 $('#aQ').addEventListener('input',renderAth);
+$('#schL').addEventListener('change',e=>{const t=e.target;if(!t.dataset.sd)return;const m=S.settings.main||{},sc=JSON.parse(JSON.stringify(m.sched||DEF_SCHED)),n=t.dataset.sd;sc[n]=sc[n]||['',''];sc[n][+t.dataset.i]=t.value;put('settings','main',{...m,sched:sc});renderRoll()});
+$('#allDays').addEventListener('click',e=>{const b=e.target;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Όλοι σε Δε–Σα; Πατήστε ξανά';return}delete b.dataset.ok;b.textContent='Όλοι οι αθλητές: Δε–Σα';aths('*').forEach(a=>put('athletes',a.id,{...S.athletes[a.id],days:[...ALL6]}));render()});
+$('#aDup').addEventListener('click',e=>{if(e.target.id!=='mDup')return;const n=mergeDups();render();$('#aMsg').textContent='';$('#aCnt').textContent='Συγχωνεύτηκαν '+n+' διπλές εγγραφές. '+$('#aCnt').textContent});
 $('#nDays').addEventListener('click',e=>{const b=e.target.closest('button[data-dy]');if(!b)return;const n=+b.dataset.dy;newDays=newDays.includes(n)?newDays.filter(x=>x!==n):[...newDays,n];renderAth()});
 $('#gList').addEventListener('click',e=>{const b=e.target.closest('button[data-dg]');if(!b)return;const id=b.dataset.dg;if(aths(id).length&&!b.dataset.ok){b.dataset.ok=1;b.textContent='Οι αθλητές μένουν χωρίς τμήμα. Πατήστε ξανά';return}aths(id).forEach(a=>put('athletes',a.id,{...S.athletes[a.id],groupId:''}));del('groups',id);render()});
 $('#aList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -514,6 +549,7 @@ $('#xJson').addEventListener('click',()=>save('parousiologio_backup_'+today()+'.
 $('#iJson').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());let n=0;for(const k of KINDS)for(const[id,v]of Object.entries(j[k]||{})){if(v&&typeof v==='object'){put(k,id,v);n++}}render();$('#msg').textContent='Επαναφέρθηκαν '+n+' εγγραφές.'}catch(err){$('#msg').textContent='Το αρχείο δεν αναγνωρίστηκε.'}e.target.value=''});
 $('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#out').value);$('#msg').textContent='Αντιγράφηκε.'}catch(e){$('#out').select()}});
 
+migrate();
 render();
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
