@@ -276,6 +276,11 @@ button.dng{color:var(--org);border-color:var(--org)}
   <button id="xJson" class="pri" style="width:100%">Λήψη αντιγράφου (JSON)</button>
   <label style="margin-top:12px">Επαναφορά από αρχείο<input type="file" id="iJson" accept=".json,application/json"></label>
  </div>
+ <div class="box">
+  <h3>Έκδοση εφαρμογής: 9 · 17/12/2026</h3>
+  <p>Αν η καρτέλα Στατιστικά δεν έχει τον διακόπτη «Παρουσίες | Οικονομικά», η συσκευή δείχνει παλιά έκδοση. Με internet, πατήστε το κουμπί· τα δεδομένα σας δεν επηρεάζονται.</p>
+  <button id="upd" class="pri" style="width:100%">Έλεγχος για ενημέρωση</button>
+ </div>
  <p id="msg"></p>
  <div id="outBox" class="hide"><p class="hint">Η αποθήκευση αρχείου δεν ήταν δυνατή. Αντιγράψτε το κείμενο και επικολλήστε το σε ένα αρχείο.</p><button id="copy">Αντιγραφή</button><textarea id="out" rows="8" readonly></textarea></div>
 </section>
@@ -625,6 +630,7 @@ $('#xCsv').addEventListener('click',()=>{const lines=[['Ημερομηνία','�
 $('#sCsv').addEventListener('click',()=>{const{g,rows}=statRows();const gn=gName(g);const lines=[['Τμήμα','Αθλητής','Παρών','Καθυστέρηση','Δικαιολογημένη','Απών','Σύνολο','Ποσοστό %'].join(';')];rows.forEach(r=>lines.push([gn,r.a.name,r.c.P,r.c.L,r.c.E,r.c.A,r.n,r.pc??''].map(csvCell).join(';')));save('statistika_'+today()+'.csv','﻿'+lines.join('\r\n'),'text/csv').then(()=>{if(!$('#outBox').classList.contains('hide'))show('bak')})});
 $('#xJson').addEventListener('click',()=>save('parousiologio_backup_'+today()+'.json',JSON.stringify({app:'parousiologio',v:1,...S},null,1),'application/json'));
 $('#iJson').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());let n=0;for(const k of KINDS)for(const[id,v]of Object.entries(j[k]||{})){if(v&&typeof v==='object'){put(k,id,v);n++}}render();$('#msg').textContent='Επαναφέρθηκαν '+n+' εγγραφές.'}catch(err){$('#msg').textContent='Το αρχείο δεν αναγνωρίστηκε.'}e.target.value=''});
+$('#upd').addEventListener('click',async()=>{$('#msg').textContent='Έλεγχος…';try{if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs){try{await r.update()}catch(e){}}}if(window.caches){for(const k of await caches.keys())await caches.delete(k)}}catch(e){}location.reload()});
 $('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#out').value);$('#msg').textContent='Αντιγράφηκε.'}catch(e){$('#out').select()}});
 
 migrate();
