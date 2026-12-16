@@ -195,7 +195,40 @@ button.dng{color:var(--org);border-color:var(--org)}
 .ses:first-child{border-top:0}
 .ses button{min-height:40px}
 </style>
+<style>
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:10px}
+.tg button{border:0;min-height:34px;background:none;color:var(--mute)}
+.tg button.on{background:var(--ink);color:var(--bg)}
+.fm{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 10px;border-top:1px solid var(--line);font-size:13px}
+.fm:first-child{border-top:0}
+.fm.fut{opacity:.5}
+.fm .tr{height:14px;border-radius:7px;background:var(--line);position:relative;overflow:hidden}
+.fm .ex{position:absolute;inset:0 auto 0 0;background:light-dark(#c9d6e3,#2f4560);border-radius:7px}
+.fm .gt{position:absolute;inset:0 auto 0 0;background:var(--sky);border-radius:7px}
+.fm .gt.lo{background:var(--org)}
+.fm small{display:block;color:var(--mute);font-size:12px}
+.lg{display:flex;gap:14px;font-size:12px;color:var(--mute);margin:6px 2px}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.dbt{display:flex;align-items:center;gap:8px;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:none;text-align:start;padding:6px 10px;font-weight:600;font-size:14px}
+.dbt:first-child{border-top:0}
+.dbt>span:not(.av){flex:1;min-width:0}.dbt small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.dbt b{color:var(--org)}
+</style>
 <section id="stats" class="hide">
+ <div class="tg"><button id="mAtt" class="on">Παρουσίες</button><button id="mFin">Οικονομικά</button></div>
+ <div id="sFin" class="hide">
+  <div class="row"><label>Αθλητικό έτος<select id="fSeason"></select></label><label>Τμήμα<select id="fGroup"></select></label></div>
+  <div class="sum" id="fSum"></div>
+  <p class="hint" id="fNote"></p>
+  <h2>Ανά μήνα</h2>
+  <div class="lg"><span><i style="background:var(--sky)"></i>Εισπράχθηκαν</span><span><i style="background:light-dark(#c9d6e3,#2f4560)"></i>Αναμενόμενα</span><span><i style="background:var(--org)"></i>Κάτω από 80%</span></div>
+  <div class="list" id="fChart"></div>
+  <h2>Οφειλέτες</h2>
+  <div class="list" id="fDebt"></div>
+  <p class="hint">Πατήστε έναν οφειλέτη για να ανοίξει η καρτέλα πληρωμών του.</p>
+  <button id="fCsv">Εξαγωγή οικονομικών (CSV)</button>
+ </div>
+ <div id="sAtt">
  <div class="row">
   <label>Τμήμα<select id="sGroup"></select></label>
   <label>Από<input type="date" id="sFrom"></label>
@@ -207,6 +240,7 @@ button.dng{color:var(--org);border-color:var(--org)}
  <p class="hint">Ποσοστό = (Παρών + Καθυστέρηση) / όλες οι προπονήσεις όπου σημειώθηκε ο αθλητής. Με πορτοκαλί όσοι είναι κάτω από το όριο.</p>
  <h2>Ιστορικό προπονήσεων</h2>
  <div class="list" id="sSes"></div>
+ </div>
 </section>
 
 <style>
@@ -342,7 +376,7 @@ function fillGroups(){
  const gs=groups(),o=gs.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
  const set=(q,pre,post)=>{const el=$(q),had=el.options.length,v=el.value;el.innerHTML=pre+o+post;if(had&&[...el.options].some(t=>t.value===v))el.value=v};
  set('#rGroup','<option value="@">Πρόγραμμα ημέρας</option>','<option value="*">Όλοι · επιλογή από λίστα</option>');
- set('#sGroup','<option value="*">Όλοι οι αθλητές</option>','');set('#pGroup','<option value="*">Όλοι οι αθλητές</option>','');set('#aGroup','<option value="">Χωρίς τμήμα</option>','');
+ set('#sGroup','<option value="*">Όλοι οι αθλητές</option>','');set('#pGroup','<option value="*">Όλοι οι αθλητές</option>','');set('#fGroup','<option value="*">Όλοι οι αθλητές</option>','');set('#aGroup','<option value="">Χωρίς τμήμα</option>','');
 }
 
 function renderRoll(){
@@ -411,7 +445,7 @@ function renderStats(){
 const MN=['Σεπτέμβριος','Οκτώβριος','Νοέμβριος','Δεκέμβριος','Ιανουάριος','Φεβρουάριος','Μάρτιος','Απρίλιος','Μάιος','Ιούνιος','Ιούλιος','Αύγουστος'];
 const months=y=>MN.map((_,i)=>(i<4?y:y+1)+'-'+String(i<4?9+i:i-3).padStart(2,'0'));
 const mLabel=k=>{const[y,m]=k.split('-').map(Number);return MN[(m+3)%12]+' '+y};
-const mShort=k=>mLabel(k).slice(0,3);
+const MS=['Σεπ','Οκτ','Νοέ','Δεκ','Ιαν','Φεβ','Μάρ','Απρ','Μάι','Ιούν','Ιούλ','Αύγ'];const mShort=k=>{const m=+k.split('-')[1];return MS[(m+3)%12]};
 const curSeason=()=>{const d=new Date();return Math.max(2026,d.getMonth()>=8?d.getFullYear():d.getFullYear()-1)};
 const eur=v=>(+v||0).toLocaleString('el-GR',{maximumFractionDigits:2})+' €';
 const defFee=()=>+((S.settings.main||{}).fee||0);
@@ -430,6 +464,7 @@ function fillSeasons(){
  const el=$('#pSeason'),v=el.value||String(curSeason());let o='';
  for(let y=2026;y<=curSeason()+1;y++)o+=`<option value="${y}">${y}–${String(y+1).slice(2)}</option>`;
  el.innerHTML=o;el.value=v;fillMonths();
+ const f=$('#fSeason'),fv=f.value||String(curSeason());f.innerHTML=o;f.value=fv;
 }
 function fillMonths(){
  const el=$('#pMonth'),y=+$('#pSeason').value,ms=months(y),v=el.value,now=today().slice(0,7);
@@ -465,8 +500,25 @@ function renderPayDet(){
 const fmtS=s=>{const[y,m,d]=s.split('-');return d+'/'+m+'/'+y.slice(2)};
 function savePay(a,y,fn){const p=JSON.parse(JSON.stringify(payDoc(a,y)));p.months=p.months||{};fn(p);put('payments',pid(a,y),p)}
 function renderPay(){renderPayList();if(payOpen)renderPayDet()}
+let statMode='att';
+function finData(){
+ const y=+$('#fSeason').value,g=$('#fGroup').value||'*',ms=months(y),now=today().slice(0,7),A=aths(g);
+ const rows=ms.map(m=>{let exp=0,got=0,pay=0,act=0;A.forEach(a=>{const i=payInfo(a.id,y),amt=+((i.p.months||{})[m]||{}).amt||0;got+=amt;if(m>=i.st&&i.f>0){exp+=i.f;act++;if(amt>=i.f)pay++}});return{m,exp,got,pay,act,past:m<=now}});
+ const debt=A.map(a=>{const i=payInfo(a.id,y),un=ms.filter(m=>m>=i.st&&m<=now&&i.f>0&&(+((i.p.months||{})[m]||{}).amt||0)<i.f).length;return{a,owed:i.owed,tot:i.tot,un}}).filter(r=>r.owed>0).sort((p,q)=>q.owed-p.owed);
+ return{y,g,rows,debt};
+}
+function renderFin(){
+ const{y,rows,debt}=finData(),past=rows.filter(r=>r.past);
+ const got=rows.reduce((t,r)=>t+r.got,0),expP=past.reduce((t,r)=>t+r.exp,0),gotP=past.reduce((t,r)=>t+r.got,0),expY=rows.reduce((t,r)=>t+r.exp,0),owed=debt.reduce((t,r)=>t+r.owed,0);
+ const pc=expP?Math.round(100*Math.min(gotP,expP)/expP):0;
+ $('#fSum').innerHTML=[[eur(got),'Εισπράχθηκαν'],[eur(expP),'Αναμενόμενα ως τώρα'],[eur(owed),'Οφειλές'],[expP?pc+'%':'–','Είσπραξη']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+ $('#fNote').textContent=!defFee()?'Ορίστε πρώτα τη μηνιαία συνδρομή στην καρτέλα «Πληρωμές».':`Αναμενόμενα όλου του έτους ${y}–${String(y+1).slice(2)}: ${eur(expY)} · μένουν να εισπραχθούν ${eur(Math.max(0,expY-got))}. Οφειλέτες: ${debt.length}.`;
+ const mx=Math.max(1,...rows.map(r=>Math.max(r.exp,r.got)));
+ $('#fChart').innerHTML=rows.map(r=>{const lo=r.past&&r.exp>0&&r.got<0.8*r.exp;return `<div class="fm${r.past?'':' fut'}"><b>${mShort(r.m)}</b><div><div class="tr"><i class="ex" style="width:${100*r.exp/mx}%"></i><i class="gt${lo?' lo':''}" style="width:${100*r.got/mx}%"></i></div><small>Πλήρωσαν ${r.pay}/${r.act}</small></div><span style="text-align:end"><b>${eur(r.got)}</b><small>από ${eur(r.exp)}</small></span></div>`}).join('');
+ $('#fDebt').innerHTML=debt.length?debt.map(r=>`<button class="dbt" data-fd="${esc(r.a.id)}">${av(r.a)}<span>${esc(r.a.name)}<small>${r.un} ${r.un===1?'μήνας απλήρωτος':'μήνες απλήρωτοι'} · πλήρωσε ${eur(r.tot)}</small></span><b>${eur(r.owed)}</b></button>`).join(''):'<div class="empty">Κανένας οφειλέτης.</div>';
+}
 
-function render(){fillGroups();renderRoll();renderAth();renderPay();renderStats()}
+function render(){fillGroups();renderRoll();renderAth();renderPay();renderStats();renderFin()}
 
 const csvCell=v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 async function save(name,text,mime){
@@ -482,6 +534,14 @@ function show(t){document.querySelectorAll('nav button').forEach(b=>b.classList.
 
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)});
 fillSeasons();
+const setMode=m=>{statMode=m;$('#mAtt').classList.toggle('on',m==='att');$('#mFin').classList.toggle('on',m==='fin');$('#sAtt').classList.toggle('hide',m!=='att');$('#sFin').classList.toggle('hide',m!=='fin');if(m==='fin')renderFin()};
+$('#mAtt').addEventListener('click',()=>setMode('att'));$('#mFin').addEventListener('click',()=>setMode('fin'));
+['#fSeason','#fGroup'].forEach(q=>$(q).addEventListener('change',renderFin));
+$('#fDebt').addEventListener('click',e=>{const b=e.target.closest('button[data-fd]');if(!b)return;$('#pSeason').value=$('#fSeason').value;fillMonths();$('#pGroup').value='*';payOpen=b.dataset.fd;show('pay');renderPay();$('#pDet').scrollIntoView({block:'nearest'})});
+$('#fCsv').addEventListener('click',async()=>{const{y,g,rows,debt}=finData(),L=[['Μήνας','Αναμενόμενα €','Εισπράξεις €','Διαφορά €','Πλήρωσαν','Ενεργοί αθλητές'].join(';')];
+ rows.forEach(r=>L.push([mLabel(r.m),r.exp,r.got,r.got-r.exp,r.pay,r.act].map(v=>csvCell(String(v).replace('.',','))).join(';')));
+ L.push('');L.push(['Οφειλέτης','Οφειλή €','Απλήρωτοι μήνες','Πλήρωσε €'].join(';'));debt.forEach(r=>L.push([r.a.name,r.owed,r.un,r.tot].map(v=>csvCell(String(v).replace('.',','))).join(';')));
+ await save('oikonomika_'+y+'-'+(y+1)+'_'+today()+'.csv','\ufeff'+L.join('\r\n'),'text/csv');if(!$('#outBox').classList.contains('hide'))show('bak')});
 $('#pGroup').addEventListener('change',()=>{payOpen=null;$('#pDet').classList.add('hide');renderPayList()});
 $('#pSeason').addEventListener('change',()=>{fillMonths();renderPay()});
 $('#pMonth').addEventListener('change',renderPayList);
