@@ -2,7 +2,7 @@
 <html lang="el">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -88,6 +88,7 @@ h2{font-size:22px;margin:26px 0 10px;line-height:1.2}
  <div class="row" style="margin-bottom:12px">
   <button id="allP" class="pri">Όλοι παρόντες</button>
   <button id="clearM">Καθαρισμός</button>
+  <button id="pkOpen">+ Από τη λίστα αθλητών</button>
  </div>
  <div class="list" id="rList"></div>
  <p class="legend">Π = Παρών · Κ = Καθυστέρηση · Δ = Δικαιολογημένη απουσία · Α = Απών. Πατήστε ξανά για αναίρεση. Αποθηκεύεται αυτόματα.</p>
@@ -95,6 +96,19 @@ h2{font-size:22px;margin:26px 0 10px;line-height:1.2}
 </section>
 
 <style>
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet .sh{background:var(--bg);width:100%;max-width:640px;max-height:85vh;border-radius:18px 18px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.sheet .list{overflow:auto}
+.pk{display:flex;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:none;text-align:start;padding:6px 10px;font-weight:600}
+.pk:first-child{border-top:0}
+.pk>span:not(.av){flex:1}.pk small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.pk b{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line)}
+.pk.on b{background:var(--sky);border-color:var(--sky);color:#06243a}
+.pk:disabled{opacity:.55}
+.ph{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+.ph .av{width:56px;height:56px;font-size:18px}
+label.btn{display:inline-flex;align-items:center;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-weight:600;background:var(--card);color:var(--ink);cursor:pointer;font-size:14px;position:relative;overflow:hidden}
+label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 .ed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%}
 .ed .act{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
 button.dng{color:var(--org);border-color:var(--org)}
@@ -103,6 +117,7 @@ button.dng{color:var(--org);border-color:var(--org)}
 .ath .lnk{background:none;border:0;padding:0;min-height:44px;text-align:start;font-weight:600;flex:1 1 140px}
 .tag{font-size:13px;color:var(--mute)}
 </style>
+<div id="pick" class="sheet hide"><div class="sh"><div class="dh"><h3>Λίστα αθλητών</h3><button id="pkX" class="pri">Τέλος</button></div><input id="pkQ" placeholder="Αναζήτηση ονόματος…" autocomplete="off"><div class="list" id="pkL"></div><p class="hint" style="margin:0">Πατήστε για προσθήκη στην προπόνηση (σημειώνεται «Παρών»). Πατήστε ξανά για αφαίρεση. Τα μέλη του τμήματος είναι ήδη μέσα.</p></div></div>
 <section id="ath" class="hide">
  <h2 style="margin-top:4px">Τμήματα</h2>
  <div class="row">
@@ -117,7 +132,7 @@ button.dng{color:var(--org);border-color:var(--org)}
   <label>Στο τμήμα<select id="aGroup"></select></label>
   <button id="aAdd" class="pri">Προσθήκη αθλητών</button>
  </div>
- <p class="hint">Μπορείτε να επικολλήσετε μια ολόκληρη στήλη ονομάτων από το Excel. Πατήστε ένα όνομα για αλλαγή ή διαγραφή.</p>
+ <p class="hint">Αυτή είναι η σταθερή λίστα αθλητών. Μπορείτε να επικολλήσετε στήλη ονομάτων από το Excel. Το τμήμα είναι προαιρετικό. Πατήστε ένα όνομα για φωτογραφία, αλλαγή ή διαγραφή.</p>
  <div id="aList"></div>
 </section>
 
@@ -204,6 +219,43 @@ button.dng{color:var(--org);border-color:var(--org)}
 </section>
 </main>
 
+<style>
+body{font-size:14px;line-height:1.4}
+button{min-height:38px;padding:0 12px;border-radius:10px}
+input,select,textarea{font-size:15px;min-height:38px;padding:6px 10px;border-radius:10px}
+label{font-size:12.5px}
+.wrap{padding:0 12px}
+header{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:10px}
+header h1{font-size:22px}
+header p{font-size:12.5px;margin-top:2px}
+main{padding-top:10px}
+.row{gap:8px}
+.sum{gap:6px;margin:10px 0}
+.sum div{padding:6px 4px;border-radius:10px}
+.sum b{font-size:19px;white-space:nowrap}
+.sum span{font-size:12px}
+.list{border-radius:12px}
+.ath{padding:5px 10px;gap:8px;flex-wrap:nowrap}
+.ath .nm{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.ath .lnk{min-height:38px;font-size:14px;flex:1 1 auto}
+.seg{gap:4px;flex:none}
+.seg button{width:34px;min-height:34px;font-size:13px;border-radius:8px}
+.av{width:32px;height:32px;border-radius:50%;flex:none;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700}
+.sn{display:flex;align-items:center;gap:8px}.sn .av{width:26px;height:26px;font-size:11px}
+nav button{min-height:46px;font-size:11px}
+nav svg{width:20px;height:20px}
+h2{font-size:17px;margin:16px 0 8px}
+.grp{margin:14px 0 6px}.grp h3{font-size:16px}.grp button{min-height:34px;font-size:13px}
+.pb{min-width:84px;min-height:34px;font-size:13px;flex:none}
+.owe{font-size:12px}
+.st{padding:6px 10px}.st .pc{font-size:15px}.st small{font-size:12px}
+.ses{padding:4px 10px}.ses button{min-height:34px}
+.box{padding:12px}.box h3{font-size:16px}.box p{font-size:13px}
+.hint,.legend{font-size:12px}
+.empty{padding:18px 12px}
+.mg{grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px}
+.mg input{min-height:34px}
+</style>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -236,21 +288,28 @@ function del(kind,id){
 
 const byName=(a,b)=>a.name.localeCompare(b.name,'el');
 const groups=()=>Object.entries(S.groups).map(([id,g])=>({id,...g})).sort(byName);
-const aths=g=>Object.entries(S.athletes).map(([id,a])=>({id,...a})).filter(a=>!g||a.groupId===g).sort(byName);
+const aths=g=>Object.entries(S.athletes).map(([id,a])=>({id,...a})).filter(a=>g===undefined||g==='*'||(a.groupId||'')===g).sort(byName);
+const ini=n=>String(n).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const hue=n=>[...String(n)].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,7);
+const av=a=>a&&a.photo&&/^data:image\//.test(a.photo)?`<img class="av" src="${esc(a.photo)}" alt="">`:`<span class="av" style="background:hsl(${hue(a&&a.name||'')} 50% 50%)">${esc(ini(a&&a.name||'?'))}</span>`;
+const gName=g=>g==='*'?'Όλοι':((S.groups[g]||{}).name||'');
+function rollList(g,ses){const ids=new Set(g==='*'?[]:aths(g).map(a=>a.id));Object.keys(ses.marks||{}).forEach(i=>ids.add(i));(ses.extra||[]).forEach(i=>ids.add(i));return [...ids].filter(i=>S.athletes[i]).map(i=>({id:i,...S.athletes[i]})).sort(byName)}
+async function shrink(f){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(f)});const z=Math.min(img.width,img.height),c=document.createElement('canvas');c.width=c.height=160;c.getContext('2d').drawImage(img,(img.width-z)/2,(img.height-z)/2,z,z,0,0,160,160);URL.revokeObjectURL(img.src);return c.toDataURL('image/jpeg',.8)}
 const sid=(g,d)=>g+'_'+d;
 
 function fillGroups(){
- const gs=groups();const opts=gs.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
- for(const s of ['#rGroup','#aGroup','#sGroup','#pGroup']){const el=$(s),v=el.value;el.innerHTML=opts||'<option value="">— Κανένα τμήμα —</option>';if(gs.some(g=>g.id===v))el.value=v}
+ const gs=groups(),o=gs.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
+ const set=(q,x)=>{const el=$(q),had=el.options.length,v=el.value;el.innerHTML=o+x;if(had&&[...el.options].some(t=>t.value===v))el.value=v};
+ set('#rGroup','<option value="*">Όλοι · επιλογή από λίστα</option>');set('#sGroup','<option value="*">Όλοι οι αθλητές</option>');set('#pGroup','<option value="*">Όλοι οι αθλητές</option>');set('#aGroup','<option value="">Χωρίς τμήμα</option>');
 }
 
 function renderRoll(){
- const g=$('#rGroup').value,d=$('#rDate').value,list=aths(g),ses=S.sessions[sid(g,d)]||{},m=ses.marks||{};
+ const g=$('#rGroup').value,d=$('#rDate').value,ses=S.sessions[sid(g,d)]||{},list=rollList(g,ses),m=ses.marks||{};
  const c={P:0,L:0,E:0,A:0};list.forEach(a=>{if(m[a.id])c[m[a.id]]++});
  const SL={P:'Παρόντες',L:'Καθυστ.',E:'Δικαιολ.',A:'Απόντες'};$('#rSum').innerHTML=['P','L','E','A'].map(k=>`<div><b>${c[k]}</b><span>${SL[k]}</span></div>`).join('');
- $('#rList').innerHTML=!g?'<div class="empty">Ξεκινήστε από την καρτέλα «Αθλητές»: φτιάξτε ένα τμήμα και προσθέστε αθλητές.</div>':
-  !list.length?'<div class="empty">Δεν υπάρχουν αθλητές σε αυτό το τμήμα.</div>':
-  list.map(a=>`<div class="ath"><span class="nm">${esc(a.name)}</span><span class="seg">${['P','L','E','A'].map(k=>`<button data-a="${esc(a.id)}" data-s="${k}" class="${m[a.id]===k?'on':''}" aria-label="${ST[k]}" title="${ST[k]}">${SH[k]}</button>`).join('')}</span></div>`).join('');
+ $('#rList').innerHTML=!Object.keys(S.athletes).length?'<div class="empty">Ξεκινήστε από την καρτέλα «Αθλητές»: προσθέστε τη λίστα των αθλητών σας.</div>':
+  !list.length?'<div class="empty">Πατήστε «+ Από τη λίστα αθλητών» για να προσθέσετε όσους ήρθαν σε αυτή την προπόνηση.</div>':
+  list.map(a=>`<div class="ath">${av(a)}<span class="nm">${esc(a.name)}</span><span class="seg">${['P','L','E','A'].map(k=>`<button data-a="${esc(a.id)}" data-s="${k}" class="${m[a.id]===k?'on':''}" aria-label="${ST[k]}" title="${ST[k]}">${SH[k]}</button>`).join('')}</span></div>`).join('');
  if(document.activeElement!==$('#rNote'))$('#rNote').value=ses.note||'';
  const n=Object.values(m).length;$('#sub').firstChild.textContent=g?`${fmt(d)} · σημειώθηκαν ${n} από ${list.length} `:'Προπονήσεις, αθλητές και ποσοστά παρουσίας ';
 }
@@ -262,20 +321,34 @@ function setMark(aid,s){
  put('sessions',id,{...cur,marks});renderRoll();
 }
 
+function athRow(a,gs){return editing===a.id?
+ `<div class="ath"><div class="ed"><div class="ph">${av(a)}<label class="btn">Φωτογραφία<input type="file" accept="image/*" data-ph="${esc(a.id)}"></label>${a.photo?`<button data-rp="${esc(a.id)}">Αφαίρεση</button>`:''}</div><input id="eN" value="${esc(a.name)}" aria-label="Όνομα"><select id="eG" aria-label="Τμήμα">${gs.map(x=>`<option value="${esc(x.id)}"${x.id===a.groupId?' selected':''}>${esc(x.name)}</option>`).join('')}<option value=""${a.groupId?'':' selected'}>Χωρίς τμήμα</option></select><div class="act"><button class="pri" data-sv="${esc(a.id)}">Αποθήκευση</button><button data-cx>Άκυρο</button><button class="dng" data-da="${esc(a.id)}">Διαγραφή</button></div></div></div>`:
+ `<div class="ath">${av(a)}<button class="lnk" data-ed="${esc(a.id)}">${esc(a.name)}</button></div>`}
 function renderAth(){
- const gs=groups();
- $('#aList').innerHTML=!gs.length?'<div class="empty">Δεν υπάρχουν τμήματα ακόμη.</div>':gs.map(g=>{
-  const list=aths(g.id);
-  return `<div class="grp"><h3>${esc(g.name)} <span class="tag">(${list.length})</span></h3><button class="dng" data-dg="${esc(g.id)}">Διαγραφή τμήματος</button></div><div class="list">${list.length?list.map(a=>editing===a.id?
-   `<div class="ath"><div class="ed"><input id="eN" value="${esc(a.name)}" aria-label="Όνομα"><select id="eG" aria-label="Τμήμα">${gs.map(x=>`<option value="${esc(x.id)}"${x.id===a.groupId?' selected':''}>${esc(x.name)}</option>`).join('')}</select><div class="act"><button class="pri" data-sv="${esc(a.id)}">Αποθήκευση</button><button data-cx>Άκυρο</button><button class="dng" data-da="${esc(a.id)}">Διαγραφή</button></div></div></div>`:
-   `<div class="ath"><button class="lnk" data-ed="${esc(a.id)}">${esc(a.name)}</button></div>`).join(''):'<div class="empty">Κανένας αθλητής.</div>'}</div>`}).join('');
+ const gs=groups(),free=aths('');
+ const sec=gs.map(g=>{const list=aths(g.id);
+  return `<div class="grp"><h3>${esc(g.name)} <span class="tag">(${list.length})</span></h3><button class="dng" data-dg="${esc(g.id)}">Διαγραφή τμήματος</button></div><div class="list">${list.length?list.map(a=>athRow(a,gs)).join(''):'<div class="empty">Κανένας αθλητής.</div>'}</div>`}).join('');
+ const fr=free.length?`<div class="grp"><h3>Χωρίς τμήμα <span class="tag">(${free.length})</span></h3></div><div class="list">${free.map(a=>athRow(a,gs)).join('')}</div>`:'';
+ $('#aList').innerHTML=sec+fr||'<div class="empty">Δεν υπάρχουν αθλητές ακόμη.</div>';
+}
+function renderPick(){
+ const g=$('#rGroup').value,d=$('#rDate').value,ses=S.sessions[sid(g,d)]||{},inS=new Set(rollList(g,ses).map(a=>a.id)),q=$('#pkQ').value.trim().toLocaleLowerCase('el');
+ const all=aths('*').filter(a=>!q||a.name.toLocaleLowerCase('el').includes(q));
+ $('#pkL').innerHTML=all.length?all.map(a=>{const lock=g!=='*'&&a.groupId===g,on=inS.has(a.id);return `<button class="pk${on?' on':''}" data-pk="${esc(a.id)}"${lock?' disabled':''}>${av(a)}<span>${esc(a.name)}<small>${esc(gName(a.groupId)||'Χωρίς τμήμα')}${lock?' · μέλος τμήματος':''}</small></span><b>${on?'✓':'+'}</b></button>`}).join(''):'<div class="empty">Κανένας αθλητής.</div>';
+}
+function pickToggle(aid){
+ const g=$('#rGroup').value,d=$('#rDate').value,id=sid(g,d),cur=S.sessions[id]||{groupId:g,date:d,note:'',marks:{}};
+ const ex=new Set(cur.extra||[]),marks={...cur.marks},inS=ex.has(aid)||!!marks[aid];
+ if(inS){ex.delete(aid);delete marks[aid]}else{ex.add(aid);marks[aid]='P'}
+ put('sessions',id,{...cur,extra:[...ex],marks});renderPick();renderRoll();
 }
 
-function inRange(s,g,f,t){return s.groupId===g&&s.date>=f&&s.date<=t}
+function inRange(s,g,f,t){return (g==='*'||s.groupId===g)&&s.date>=f&&s.date<=t}
 function statRows(){
  const g=$('#sGroup').value,f=$('#sFrom').value||'0000',t=$('#sTo').value||'9999';
  const ses=Object.entries(S.sessions).map(([id,s])=>({id,...s})).filter(s=>inRange(s,g,f,t)).sort((a,b)=>b.date.localeCompare(a.date));
- const rows=aths(g).map(a=>{const c={P:0,L:0,E:0,A:0};ses.forEach(s=>{const k=(s.marks||{})[a.id];if(k)c[k]++});const n=c.P+c.L+c.E+c.A;return{a,c,n,pc:n?Math.round(100*(c.P+c.L)/n):null}});
+ const ids=new Set(aths(g).map(a=>a.id));ses.forEach(x=>Object.keys(x.marks||{}).forEach(i=>{if(S.athletes[i])ids.add(i)}));
+ const rows=[...ids].map(i=>({id:i,...S.athletes[i]})).map(a=>{const c={P:0,L:0,E:0,A:0};ses.forEach(s=>{const k=(s.marks||{})[a.id];if(k)c[k]++});const n=c.P+c.L+c.E+c.A;return{a,c,n,pc:n?Math.round(100*(c.P+c.L)/n):null}});
  return{g,ses,rows};
 }
 function renderStats(){
@@ -283,10 +356,9 @@ function renderStats(){
  const rated=rows.filter(r=>r.pc!==null),avg=rated.length?Math.round(rated.reduce((s,r)=>s+r.pc,0)/rated.length):0;
  const low=rated.filter(r=>r.pc<thr).length;
  $('#sSum').innerHTML=[[ses.length,'Προπον.'],[rows.length,'Αθλητές'],[rated.length?avg+'%':'–','Μέση παρουσία'],[low,'Κάτω από '+thr+'%']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
- $('#sList').innerHTML=!g?'<div class="empty">Δεν υπάρχει τμήμα.</div>':!rows.length?'<div class="empty">Κανένας αθλητής.</div>':
-  rows.sort((x,y)=>(x.pc??101)-(y.pc??101)).map(r=>{const lo=r.pc!==null&&r.pc<thr;return `<div class="st"><span>${esc(r.a.name)}</span><span class="pc${lo?' low':''}">${r.pc===null?'–':r.pc+'%'}</span><div class="bar"><i class="${lo?'low':''}" style="width:${r.pc||0}%"></i></div><small>Π ${r.c.P} · Κ ${r.c.L} · Δ ${r.c.E} · Α ${r.c.A} από ${r.n} προπονήσεις</small></div>`}).join('');
- const total=g?aths(g).length:0;
- $('#sSes').innerHTML=!ses.length?'<div class="empty">Καμία προπόνηση σε αυτό το διάστημα.</div>':ses.map(s=>{const v=Object.values(s.marks||{}),p=v.filter(x=>x==='P'||x==='L').length;return `<div class="ses"><span><b>${esc(fmt(s.date))}</b><br><span class="tag">${p} παρόντες από ${total}${s.note?' · '+esc(s.note):''}</span></span><button data-open="${esc(s.date)}">Άνοιγμα</button></div>`}).join('');
+ $('#sList').innerHTML=!rows.length?'<div class="empty">Κανένας αθλητής.</div>':
+  rows.sort((x,y)=>(x.pc??101)-(y.pc??101)).map(r=>{const lo=r.pc!==null&&r.pc<thr;return `<div class="st"><span class="sn">${av(r.a)}${esc(r.a.name)}</span><span class="pc${lo?' low':''}">${r.pc===null?'–':r.pc+'%'}</span><div class="bar"><i class="${lo?'low':''}" style="width:${r.pc||0}%"></i></div><small>Π ${r.c.P} · Κ ${r.c.L} · Δ ${r.c.E} · Α ${r.c.A} από ${r.n} προπονήσεις</small></div>`}).join('');
+ $('#sSes').innerHTML=!ses.length?'<div class="empty">Καμία προπόνηση σε αυτό το διάστημα.</div>':ses.map(s=>{const v=Object.values(s.marks||{}),p=v.filter(x=>x==='P'||x==='L').length;return `<div class="ses"><span><b>${esc(fmt(s.date))}</b><br><span class="tag">${p} παρόντες από ${v.length}${g==='*'?' · '+esc(gName(s.groupId)):''}${s.note?' · '+esc(s.note):''}</span></span><button data-open="${esc(s.date)}">Άνοιγμα</button></div>`}).join('');
 }
 
 const MN=['Σεπτέμβριος','Οκτώβριος','Νοέμβριος','Δεκέμβριος','Ιανουάριος','Φεβρουάριος','Μάρτιος','Απρίλιος','Μάιος','Ιούνιος','Ιούλιος','Αύγουστος'];
@@ -328,9 +400,9 @@ function renderPayList(){
   if(!on){cls='free';txt='—'}
   else if(i.f===0){cls='free';txt='Δωρεάν'}
   else{act++;if(amt>=i.f){cls='paid';txt='✓ '+eur(amt);paidN++}else if(amt>0){cls='part';txt=eur(amt)+' / '+eur(i.f)}}
-  return `<div class="ath"><button class="lnk" data-po="${esc(a.id)}">${esc(a.name)}<span class="owe${i.owed>0?' due':''}">${i.owed>0?'Οφειλή έως σήμερα: '+eur(i.owed):'Εξοφλημένος'} · πλήρωσε ${eur(i.tot)}</span></button><button class="pb ${cls}" data-pp="${esc(a.id)}"${!on||i.f===0?' disabled':''}>${txt}</button></div>`}).join('');
- $('#pList').innerHTML=!g?'<div class="empty">Δεν υπάρχει τμήμα. Ξεκινήστε από την καρτέλα «Αθλητές».</div>':list.length?(defFee()?'':'<div class="empty">Ορίστε πρώτα τη «Μηνιαία συνδρομή (€)» παραπάνω.</div>')+html:'<div class="empty">Κανένας αθλητής σε αυτό το τμήμα.</div>';
- $('#pSum').innerHTML=[[eur(coll),'Εισπράξεις '+mShort(mk)],[paidN+'/'+act,'Πλήρωσαν'],[act-paidN,'Εκκρεμούν'],[eur(owedT),'Οφειλές έτους']].map(([v,l])=>`<div><b style="font-size:19px;white-space:nowrap">${v}</b><span>${l}</span></div>`).join('');
+  return `<div class="ath">${av(a)}<button class="lnk" data-po="${esc(a.id)}">${esc(a.name)}<span class="owe${i.owed>0?' due':''}">${i.owed>0?'Οφειλή έως σήμερα: '+eur(i.owed):'Εξοφλημένος'} · πλήρωσε ${eur(i.tot)}</span></button><button class="pb ${cls}" data-pp="${esc(a.id)}"${!on||i.f===0?' disabled':''}>${txt}</button></div>`}).join('');
+ $('#pList').innerHTML=list.length?(defFee()?'':'<div class="empty">Ορίστε πρώτα τη «Μηνιαία συνδρομή (€)» παραπάνω.</div>')+html:'<div class="empty">Κανένας αθλητής σε αυτό το τμήμα.</div>';
+ $('#pSum').innerHTML=[[eur(coll),'Εισπράξεις '+mShort(mk)],[paidN+'/'+act,'Πλήρωσαν'],[act-paidN,'Εκκρεμούν'],[eur(owedT),'Οφειλές έτους']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
 }
 function renderPayDet(){
  const box=$('#pDet'),y=+$('#pSeason').value,a=S.athletes[payOpen];
@@ -384,7 +456,7 @@ $('#pDet').addEventListener('change',e=>{const t=e.target,y=+$('#pSeason').value
  const i=payInfo(a,y);t.parentNode.classList.toggle('paid',v>=i.f&&i.f>0);$('#dTot').textContent='Πλήρωσε '+eur(i.tot)+' · '+(i.owed>0?'οφειλή έως σήμερα '+eur(i.owed):'καμία οφειλή');
  renderPayList()});
 async function payCsv(){const y=+$('#pSeason').value,lines=[['Τμήμα','Αθλητής','Αθλητικό έτος','Μήνας','Ποσό €','Ημερομηνία πληρωμής','Συνδρομή €','Οφειλή έως σήμερα €'].join(';')];
- aths('').forEach(a=>{const i=payInfo(a.id,y),gn=(S.groups[a.groupId]||{}).name||'',ms=Object.keys(i.p.months||{}).sort();
+ aths('*').forEach(a=>{const i=payInfo(a.id,y),gn=(S.groups[a.groupId]||{}).name||'',ms=Object.keys(i.p.months||{}).sort();
   if(!ms.length)lines.push([gn,a.name,y+'-'+(y+1),'','','',i.f,i.owed].map(csvCell).join(';'));
   ms.forEach(m=>{const r=i.p.months[m];lines.push([gn,a.name,y+'-'+(y+1),mLabel(m),String(r.amt).replace('.',','),r.date,i.f,i.owed].map(csvCell).join(';'))})});
  return save('pliromes_'+y+'-'+(y+1)+'_'+today()+'.csv','﻿'+lines.join('\r\n'),'text/csv')}
@@ -394,25 +466,31 @@ $('#rDate').value=today();$('#sTo').value=today();$('#sFrom').value=shift(today(
 ['#rGroup','#rDate'].forEach(s=>$(s).addEventListener('change',renderRoll));
 ['#sGroup','#sFrom','#sTo','#sThr'].forEach(s=>$(s).addEventListener('change',renderStats));
 $('#rList').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)setMark(b.dataset.a,b.dataset.s)});
-$('#allP').addEventListener('click',()=>{const g=$('#rGroup').value,d=$('#rDate').value;if(!g)return;const id=sid(g,d),cur=S.sessions[id]||{groupId:g,date:d,note:'',marks:{}};const marks={...cur.marks};aths(g).forEach(a=>{if(!marks[a.id])marks[a.id]='P'});put('sessions',id,{...cur,marks});renderRoll()});
-$('#clearM').addEventListener('click',()=>{const g=$('#rGroup').value,d=$('#rDate').value,id=sid(g,d);if(S.sessions[id]){if(!S.sessions[id].note)del('sessions',id);else put('sessions',id,{...S.sessions[id],marks:{}})}renderRoll();renderStats()});
+$('#allP').addEventListener('click',()=>{const g=$('#rGroup').value,d=$('#rDate').value;if(!g)return;const id=sid(g,d),cur=S.sessions[id]||{groupId:g,date:d,note:'',marks:{}};const marks={...cur.marks};rollList(g,cur).forEach(a=>{if(!marks[a.id])marks[a.id]='P'});put('sessions',id,{...cur,marks});renderRoll()});
+$('#clearM').addEventListener('click',()=>{const g=$('#rGroup').value,d=$('#rDate').value,id=sid(g,d);if(S.sessions[id]){if(!S.sessions[id].note)del('sessions',id);else put('sessions',id,{...S.sessions[id],marks:{},extra:[]})}renderRoll();renderStats()});
 $('#rNote').addEventListener('change',e=>{const g=$('#rGroup').value,d=$('#rDate').value;if(!g)return;const id=sid(g,d),cur=S.sessions[id]||{groupId:g,date:d,note:'',marks:{}};put('sessions',id,{...cur,note:e.target.value.trim()});renderStats()});
 
 $('#gAdd').addEventListener('click',()=>{const n=$('#gName').value.trim();if(!n)return;const id=uid();put('groups',id,{name:n});$('#gName').value='';render();$('#aGroup').value=id;$('#rGroup').value=id;$('#sGroup').value=id;render()});
-$('#aAdd').addEventListener('click',()=>{const g=$('#aGroup').value;if(!g){$('#gName').focus();return}const names=$('#aNames').value.split('\n').map(s=>s.trim()).filter(Boolean);names.forEach(n=>put('athletes',uid()+Math.random().toString(36).slice(2,4),{name:n,groupId:g}));$('#aNames').value='';render()});
+$('#aAdd').addEventListener('click',()=>{const g=$('#aGroup').value;const names=$('#aNames').value.split('\n').map(s=>s.trim()).filter(Boolean);names.forEach(n=>put('athletes',uid()+Math.random().toString(36).slice(2,4),{name:n,groupId:g}));$('#aNames').value='';render()});
 $('#aList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.ed){editing=b.dataset.ed;renderAth();$('#eN')?.focus()}
  else if('cx' in b.dataset){editing=null;renderAth()}
- else if(b.dataset.sv){const n=$('#eN').value.trim();if(n)put('athletes',b.dataset.sv,{name:n,groupId:$('#eG').value});editing=null;render()}
+ else if(b.dataset.sv){const n=$('#eN').value.trim();if(n)put('athletes',b.dataset.sv,{...S.athletes[b.dataset.sv],name:n,groupId:$('#eG').value});editing=null;render()}
  else if(b.dataset.da){if(b.dataset.ok){del('athletes',b.dataset.da);editing=null;render()}else{b.dataset.ok=1;b.textContent='Σίγουρα; Πατήστε ξανά'}}
+ else if(b.dataset.rp){const a={...S.athletes[b.dataset.rp]};delete a.photo;put('athletes',b.dataset.rp,a);render()}
  else if(b.dataset.dg){const id=b.dataset.dg;if(aths(id).length){b.textContent='Μετακινήστε ή διαγράψτε πρώτα τους αθλητές';return}del('groups',id);render()}
 });
+$('#aList').addEventListener('change',async e=>{const t=e.target;if(!t.dataset||!t.dataset.ph||!t.files[0])return;const id=t.dataset.ph;try{const url=await shrink(t.files[0]);put('athletes',id,{...S.athletes[id],photo:url});render()}catch(err){t.closest('.ph').append(' Η εικόνα δεν διαβάστηκε.')}});
+$('#pkOpen').addEventListener('click',()=>{$('#pkQ').value='';renderPick();$('#pick').classList.remove('hide')});
+$('#pkX').addEventListener('click',()=>$('#pick').classList.add('hide'));
+$('#pick').addEventListener('click',e=>{if(e.target.id==='pick'){$('#pick').classList.add('hide');return}const b=e.target.closest('button[data-pk]');if(b)pickToggle(b.dataset.pk)});
+$('#pkQ').addEventListener('input',renderPick);
 $('#sSes').addEventListener('click',e=>{const b=e.target.closest('button[data-open]');if(!b)return;$('#rGroup').value=$('#sGroup').value;$('#rDate').value=b.dataset.open;renderRoll();show('roll')});
 
 $('#xCsv').addEventListener('click',()=>{const lines=[['Ημερομηνία','Τμήμα','Αθλητής','Κατάσταση','Σημείωση προπόνησης'].join(';')];
- Object.values(S.sessions).sort((a,b)=>a.date.localeCompare(b.date)).forEach(s=>{const gn=S.groups[s.groupId]?.name||'';for(const[aid,k]of Object.entries(s.marks||{}))lines.push([s.date,gn,S.athletes[aid]?.name||'(διαγραμμένος)',ST[k],s.note||''].map(csvCell).join(';'))});
+ Object.values(S.sessions).sort((a,b)=>a.date.localeCompare(b.date)).forEach(s=>{const gn=gName(s.groupId);for(const[aid,k]of Object.entries(s.marks||{}))lines.push([s.date,gn,S.athletes[aid]?.name||'(διαγραμμένος)',ST[k],s.note||''].map(csvCell).join(';'))});
  save('parousies_'+today()+'.csv','﻿'+lines.join('\r\n'),'text/csv')});
-$('#sCsv').addEventListener('click',()=>{const{g,rows}=statRows();const gn=S.groups[g]?.name||'';const lines=[['Τμήμα','Αθλητής','Παρών','Καθυστέρηση','Δικαιολογημένη','Απών','Σύνολο','Ποσοστό %'].join(';')];rows.forEach(r=>lines.push([gn,r.a.name,r.c.P,r.c.L,r.c.E,r.c.A,r.n,r.pc??''].map(csvCell).join(';')));save('statistika_'+today()+'.csv','﻿'+lines.join('\r\n'),'text/csv').then(()=>{if(!$('#outBox').classList.contains('hide'))show('bak')})});
+$('#sCsv').addEventListener('click',()=>{const{g,rows}=statRows();const gn=gName(g);const lines=[['Τμήμα','Αθλητής','Παρών','Καθυστέρηση','Δικαιολογημένη','Απών','Σύνολο','Ποσοστό %'].join(';')];rows.forEach(r=>lines.push([gn,r.a.name,r.c.P,r.c.L,r.c.E,r.c.A,r.n,r.pc??''].map(csvCell).join(';')));save('statistika_'+today()+'.csv','﻿'+lines.join('\r\n'),'text/csv').then(()=>{if(!$('#outBox').classList.contains('hide'))show('bak')})});
 $('#xJson').addEventListener('click',()=>save('parousiologio_backup_'+today()+'.json',JSON.stringify({app:'parousiologio',v:1,...S},null,1),'application/json'));
 $('#iJson').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());let n=0;for(const k of KINDS)for(const[id,v]of Object.entries(j[k]||{})){if(v&&typeof v==='object'){put(k,id,v);n++}}render();$('#msg').textContent='Επαναφέρθηκαν '+n+' εγγραφές.'}catch(err){$('#msg').textContent='Το αρχείο δεν αναγνωρίστηκε.'}e.target.value=''});
 $('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#out').value);$('#msg').textContent='Αντιγράφηκε.'}catch(e){$('#out').select()}});
